@@ -1,0 +1,117 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  # ─── Job 1: Lint ───
+  lint:
+    name: 🔍 Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install ruff
+        run: pip install ruff
+
+      - name: Run ruff
+        run: ruff check . --output-format=github
+
+  # ─── Job 2: Unit Tests ───
+  unit-tests:
+    name: 🧪 Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install -U pip
+          pip install pytest pydantic httpx fastapi openai python-dotenv
+          pip install opentelemetry-api opentelemetry-sdk
+
+      - name: Run tests
+        run: pytest tests/ -v --tb=short
+        env:
+          PYTHONPATH: libs/shared:services/agent-service:services/tools-service:services/workflow-service
+
+  # ─── Job 3: AI Evaluation (mock) ───
+  ai-eval-mock:
+    name: 🤖 AI Eval (Mock)
+    runs-on: ubuntu-latest
+    needs: unit-tests
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install -U pip
+          pip install pydantic httpx openai python-dotenv
+          pip install opentelemetry-api opentelemetry-sdk
+
+      - name: Run evaluation (mock LLM)
+        run: python eval/run_eval.py --verbose
+        env:
+          PYTHONPATH: libs/shared:services/agent-service:services/tools-service:services/workflow-service
+          LLM_PROVIDER: mock
+
+      - name: Upload eval report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report-mock
+          path: eval/results/
+
+  # ─── Job 4: AI Evaluation (Live) — manual trigger only ───
+  ai-eval-live:
+    name: 🤖 AI Eval (GPT-4.1)
+    runs-on: ubuntu-latest
+    needs: unit-tests
+    if: github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install -U pip
+          pip install pydantic httpx openai python-dotenv
+          pip install opentelemetry-api opentelemetry-sdk
+
+      - name: Run evaluation (Live GPT-4.1)
+        run: python eval/run_eval.py --live --verbose
+        env:
+          PYTHONPATH: libs/shared:services/agent-service:services/tools-service:services/workflow-service
+          LLM_PROVIDER: azure_openai
+          AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
+          AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+          AZURE_OPENAI_DEPLOYMENT: ${{ secrets.AZURE_OPENAI_DEPLOYMENT }}
+          AZURE_OPENAI_API_VERSION: "2024-12-01-preview"
+
+      - name: Upload eval report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report-live
+          path: eval/results/

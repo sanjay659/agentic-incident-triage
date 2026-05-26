@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.eggs/
+dist/
+build/
+*.egg
+
+# Environment
+.env
+.venv/
+venv/
+
+# IDE
+.vscode/
+.idea/
+
+# Results (generated at runtime)
+results/
+eval/results/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# ChromaDB / data
+data/

@@ -1,0 +1,21 @@
+[project]
+name = "agentic-incident-triage"
+version = "0.1.0"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [
+    "libs/shared",
+    "services/agent-service",
+    "services/tools-service",
+    "services/workflow-service",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]
